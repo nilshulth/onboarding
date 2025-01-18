@@ -1,0 +1,7 @@
+Kan du lägga till dessa hästskötare Stall Stefan Arvidsson organisation som får läsa och skriva 
+
+Linus Lönn: linus.lonn_99@exempel.se
+Anna Rewelj: anna@exempel.se
+Lina Sjöbom: lina.sjobom@exempel.com
+Anette Magnusson: bacheloresdream@exempel.com
+Line Arvidsson: lineginza@exempel.com
