@@ -32,14 +32,12 @@ Följande information ska skapas:
 ## Detaljer
 
 Allmänt om UX
-- Skärmen ska vara delad i två lika stora, fasta delar (50/50):
+- Skärmen ska vara fast delad i två delar (50/50):
     - En del där onboardingpersonen kan se vad som ska importeras ("Inputdelen")
     - En del där onboardingpersonen kan göra korrigeringar och godkänna ("Outputdelen")
-- Alla kategorier (organisation, användare, rättigheter, djur) ska visas samtidigt i outputdelen
 
 Teknikval
-- AI-modell: gpt-4o (från OpenAI)
-    - API-nyckel ska lagras i .env-fil
+- AI-modell: 'gpt-4o' (från OpenAI 2025-01-18). Inga begränsningar på antal tokens.
 - Språk: Python
 - Webbserver: Flask
 - Databas: Ingen, all data ska lagras i frontend under importprocessen. Efter att onboardingpersonen har godkänt så ska data skickas till systemet och behövs inte längre i frontend.
@@ -67,19 +65,15 @@ För att extrahera informationen ska en AI-modell användas. "importtexten" ska 
 
 ### 4. Validering av information
 
-Informationen som skickas till systemet via tool-calls ska sedan visas för onboardingpersonen. Följande validering ska implementeras:
-- Telefonnummer ska valideras mot E.164-standarden och korrigeras om det inte är korrekt formaterat
-- Email-adresser ska valideras mot standardformat och korrigeras om det inte är korrekt formaterat
-- Varning ska visas för eventuella dubbletter av email-adresser (används som användarnamn)
-- Validering av format för namn, titlar etc enligt specifikation under "Kategorierna"
+Informationen som skickas till systemet via tool-calls ska sedan visas för onboardingpersonen.
 
 ### 5. Skapande av objekt i systemet
 
-När onboardingpersonen har validerat och korrigerat informationen så ska denna skickas till systemet.
+När onboardingpersonen har validerat och korrigerat informationen så ska denna skickas till systemet via befintligt API.
 
 ### 6. Skicka email till användare
 
-När onboardingen är avslutad ska alla nya användare få ett mail med sina uppgifter och en uppmaning att byta lösenord.
+När onboardingen är avslutad ska alla nya användare få ett mail med sina uppgifter och en uppmaning att byta lösenord. E-posttjänsten som ska användas är 'SendGrid'. Sätt upp mallar.
 
 ### 7. Meddela kund, sälj och ekonomi
 
@@ -119,32 +113,76 @@ Namn: <sträng>
 ID-Djur: <D-heltal> [Referera till de nyss listade djuren med deras löpnr]
 ID: <A-heltal> [Referera till de nyss listade användarna med deras löpnr]
 
-## Implementationsplan (fas 1)
+## Implementationsplan
 
-### Fas 1.1: Grundläggande projektstruktur
-1. Sätt upp grundläggande Flask-projekt
-2. Implementera filuppladdning och textinmatning
-3. Skapa grundläggande UI med 50/50 delad skärm
-4. Implementera .env-hantering för API-nyckel
+### Fas 1: Grundläggande Projektstruktur (1-2 dagar)
+- Sätt upp Flask-projekt med grundläggande mappstruktur
+- Implementera grundläggande routing och felhantering
+- Skapa bas-templates med Bootstrap för responsiv design
+- Implementera den delade skärmlayouten (50/50)
 
-### Fas 1.2: AI-integration
-1. Implementera OpenAI API-integration
-2. Skapa prompts för varje kategori
-3. Implementera tool-calls för dataextraktion
-4. Testa och finjustera prompts med exempeldata
+### Fas 2: Filhantering och Textextraktion (2-3 dagar)
+- Implementera filuppladdning med stöd för flera filer
+- Skapa parsers för olika filformat (Excel, Word, PDF, Text)
+- Implementera text-area för manuell inmatning
+- Utveckla logik för att sammanställa all input till en "importtext"
+- Implementera förhandsgranskning av uppladdade filer
 
-### Fas 1.3: Datahantering och validering
-1. Implementera datastruktur för extraherad information
-2. Skapa valideringslogik för:
-   - Telefonnummer (E.164)
-   - Email-adresser
-   - Namn- och titelformatering
-   - Dubblettkontroll
-3. Implementera felmeddelanden och varningar
-4. Skapa redigeringsmöjligheter i outputdelen
+### Fas 3: AI-Integration och Dataextraktion (3-4 dagar)
+- Sätt upp OpenAI API-integration
+- Utveckla prompts för varje datakategori
+- Implementera tool-calls systemet
+- Skapa datamodeller för strukturerad information
+- Implementera validering av extraherad data
+- Utveckla felhantering för AI-responses
 
-### Fas 1.4: Testning och kvalitetssäkring
-1. Testa med alla exempelfiler
-2. Implementera felhantering
-3. Optimera användargränssnittet
-4. Dokumentera koden
+### Fas 4: Användargränssnitt för Validering (2-3 dagar)
+- Skapa interaktiva formulär för validering av extraherad data
+- Implementera realtidsvalidering
+- Utveckla redigeringsmöjligheter för all data
+- Implementera automatisk ID-generering (O1, A1, D1, etc.)
+- Skapa översiktsvyer för alla datakategorier
+
+### Fas 5: API-Integration och E-post (2-3 dagar)
+- Implementera integration mot befintligt PreVet API
+- Sätt upp SendGrid integration
+- Skapa e-postmallar
+- Implementera notifieringssystem för kund/sälj/ekonomi
+- Utveckla felhantering och återförsök för API-anrop
+
+### Fas 6: Testing och Kvalitetssäkring (2-3 dagar)
+- Utveckla enhetstester
+- Implementera integrationstester
+- Utför användbarhetstester
+- Optimera prestanda
+- Dokumentera systemet
+
+### Tekniska Detaljer
+
+#### Frontend
+- Bootstrap för responsiv design
+- JavaScript för dynamisk datahantering
+- AJAX för asynkron kommunikation med backend
+
+#### Backend
+- Flask för API och webbserver
+- OpenAI API för textanalys
+- SendGrid för e-posthantering
+- Pythons inbyggda bibliotek för filhantering
+- pandas för Excel-hantering
+- PyPDF2 för PDF-hantering
+
+#### Säkerhet
+- CSRF-skydd
+- Input validering
+- Säker filhantering
+- API-nyckelhantering via miljövariabler
+
+#### Dataflöde
+1. Frontend → Filuppladdning/Textinmatning
+2. Backend → Textextraktion och normalisering
+3. AI → Strukturerad dataextraktion
+4. Frontend → Validering och korrigering
+5. Backend → API-integration och e-postutskick
+
+Uppskattad total utvecklingstid: 12-18 arbetsdagar
