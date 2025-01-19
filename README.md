@@ -127,7 +127,7 @@ ID: <A-heltal> [Referera till de nyss listade användarna med deras löpnr]
 - Skapa parsers för olika filformat (Excel, Word, PDF, Text)
 - Implementera text-area för manuell inmatning
 - Utveckla logik för att sammanställa all input till en "importtext"
-- Implementera förhandsgranskning av uppladdade filer
+- Implementera förhandsgranskning av "importtexten"
 
 ### Fas 3: AI-Integration och Dataextraktion (3-4 dagar)
 - Sätt upp OpenAI API-integration

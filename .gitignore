@@ -66,3 +66,7 @@ temp/
 # Dokumentation
 docs/_build/
 site/
+
+# Uppladdade filer
+app/static/uploads/
+uploads/

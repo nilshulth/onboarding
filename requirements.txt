@@ -8,4 +8,5 @@ openai==1.6.1
 sendgrid==6.10.0
 python-magic==0.4.27
 pytest==7.4.3
-Flask-WTF==1.2.1 
+Flask-WTF==1.2.1
+openpyxl==3.1.2 
