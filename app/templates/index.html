@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row h-100">
+    <!-- Input-delen (vänster sida) -->
+    <div class="col-6 border-end vh-100 overflow-auto">
+        <div class="p-3">
+            <h2>Input</h2>
+            <div class="mb-3">
+                <label for="fileUpload" class="form-label">Ladda upp filer</label>
+                <input type="file" class="form-control" id="fileUpload" multiple>
+            </div>
+            <div class="mb-3">
+                <label for="textInput" class="form-label">Klistra in text</label>
+                <textarea class="form-control" id="textInput" rows="10"></textarea>
+            </div>
+            <button class="btn btn-primary" id="processBtn">Bearbeta Data</button>
+        </div>
+        <div id="importText" class="p-3">
+            <!-- Här visas den sammanställda importtexten -->
+        </div>
+    </div>
+
+    <!-- Output-delen (höger sida) -->
+    <div class="col-6 vh-100 overflow-auto">
+        <div class="p-3">
+            <h2>Output</h2>
+            <div id="validationArea">
+                <!-- Här kommer valideringsformulär att renderas -->
+            </div>
+            <button class="btn btn-success" id="submitBtn" style="display: none;">Godkänn och Skicka</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Grundläggande JavaScript-funktionalitet kommer att implementeras i main.js
+</script>
+{% endblock %} 

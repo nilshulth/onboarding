@@ -1,0 +1,54 @@
+/* Grundläggande stilar */
+body {
+    min-height: 100vh;
+}
+
+/* Anpassa scrollbars */
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #888;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #555;
+}
+
+/* Input-delen */
+#importText {
+    background-color: #f8f9fa;
+    border-radius: 4px;
+    min-height: 200px;
+}
+
+/* Output-delen */
+#validationArea {
+    min-height: 200px;
+}
+
+/* Filuppladdning */
+.file-preview {
+    margin: 10px 0;
+    padding: 10px;
+    background-color: #f8f9fa;
+    border-radius: 4px;
+}
+
+/* Responsiv design justeringar */
+@media (max-width: 768px) {
+    .col-6 {
+        width: 100%;
+    }
+    
+    .border-end {
+        border-right: none !important;
+        border-bottom: 1px solid #dee2e6;
+    }
+} 

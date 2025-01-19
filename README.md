@@ -41,6 +41,7 @@ Teknikval
 - Språk: Python
 - Webbserver: Flask
 - Databas: Ingen, all data ska lagras i frontend under importprocessen. Efter att onboardingpersonen har godkänt så ska data skickas till systemet och behövs inte längre i frontend.
+- venv: Använd venv för att hantera beroenden.
 
 ### 1. Input från kund
 
