@@ -1,6 +1,7 @@
 import os
 import json
 import logging
+import asyncio
 from datetime import datetime
 from typing import Dict, Any, List, Optional
 from openai import AsyncOpenAI
@@ -9,10 +10,8 @@ from .models import (
     Organization, User, Animal, Permission,
     AnimalConnection, Location, ExtractedData
 )
-from .prompts import (
-    SYSTEM_PROMPT, MAIN_PROMPT,
-    VALIDATION_PROMPTS, ERROR_CORRECTION_PROMPT
-)
+from .schemas import EXTRACTION_TOOLS
+from .prompts import SYSTEM_PROMPT, MAIN_PROMPT, CATEGORY_PROMPTS
 
 # Konfigurera loggning för applikation
 logging.basicConfig(level=logging.INFO)
@@ -63,33 +62,99 @@ class AIService:
         ai_logger.info("\n=== STARTAR NY DATAEXTRAKTION ===\n")
         ai_logger.info(f"Input text:\n{text}\n")
         
-        # Första extraktionen
-        logger.info("Påbörjar initial extraktion")
-        raw_data = await self._extract_raw_data(text)
-        logger.info("Initial extraktion klar")
+        data = {}
         
-        # Validera och korrigera data
-        logger.info("Påbörjar datavalidering")
-        validated_data = await self._validate_data(raw_data, text)
-        logger.info("Datavalidering klar")
+        # Steg 1: Extrahera grundläggande entiteter
+        logger.info("Extraherar grundläggande entiteter")
+        base_tools = [
+            tool for tool in EXTRACTION_TOOLS 
+            if tool["function"]["name"] in [
+                "extract_organization", 
+                "extract_users",
+                "extract_animals",
+                "extract_locations"
+            ]
+        ]
+        
+        # Kör grundläggande extraktioner parallellt
+        extraction_tasks = []
+        for tool in base_tools:
+            task = self._extract_with_tool(text, tool)
+            extraction_tasks.append(task)
+        
+        base_results = await asyncio.gather(*extraction_tasks)
+        for result in base_results:
+            if isinstance(result, dict):
+                data.update(result)
+        
+        # Steg 2: Extrahera relationer med kontext
+        logger.info("Extraherar relationer med kontext från grunddata")
+        context = {
+            "users": [
+                {"email": user.get("email"), "name": f"{user.get('first_name')} {user.get('last_name')}"} 
+                for user in data.get("users", [])
+            ],
+            "animals": [
+                {"name": animal.get("name"), "type": animal.get("type")} 
+                for animal in data.get("animals", [])
+            ]
+        }
+        
+        relation_tools = [
+            tool for tool in EXTRACTION_TOOLS 
+            if tool["function"]["name"] in [
+                "extract_permissions",
+                "extract_animal_connections"
+            ]
+        ]
+        
+        # Uppdatera system prompt med kontext för relationerna
+        context_prompt = f"""Du är en AI-assistent specialiserad på att extrahera strukturerad data från text.
+Använd följande kontext för att matcha relationer:
+
+Tillgängliga användare:
+{json.dumps(context['users'], indent=2, ensure_ascii=False)}
+
+Tillgängliga djur:
+{json.dumps(context['animals'], indent=2, ensure_ascii=False)}
+
+Använd ENDAST e-postadresser och namn som finns i listan ovan när du skapar kopplingar."""
+        
+        # Extrahera relationer sekventiellt för att undvika konflikter
+        for tool in relation_tools:
+            result = await self._extract_with_tool(text, tool, context_prompt)
+            if isinstance(result, dict):
+                data.update(result)
         
         # Konvertera till dataklasser
         logger.info("Konverterar till dataklasser")
-        result = self._convert_to_models(validated_data)
+        result = self._convert_to_models(data)
         logger.info(f"Dataextraktion klar. Hittade: {len(result.users)} användare, {len(result.animals)} djur")
         
         return result
     
-    async def _extract_raw_data(self, text: str) -> Dict[str, Any]:
-        """Gör den initiala dataextraktionen."""
+    async def _extract_with_tool(self, text: str, tool: Dict[str, Any], system_prompt: str = None) -> Dict[str, Any]:
+        """Extraherar data med ett specifikt tool."""
         try:
-            logger.info("Skickar förfrågan till OpenAI")
+            tool_name = tool["function"]["name"]
+            logger.info(f"Extraherar data med {tool_name}")
+            ai_logger.info(f"\n=== EXTRAKTION MED {tool_name.upper()} ===")
+            
+            # Hämta kategorispecifik prompt
+            category = tool_name.replace('extract_', '')
+            category_prompt = CATEGORY_PROMPTS.get(category, '')
+            
+            # Kombinera prompts
+            if system_prompt is None:
+                system_prompt = SYSTEM_PROMPT
+            
+            combined_prompt = f"{system_prompt}\n\n{MAIN_PROMPT.format(text=text)}\n\n{category_prompt}"
+            
             messages = [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": MAIN_PROMPT.format(text=text)}
+                {"role": "system", "content": combined_prompt},
+                {"role": "user", "content": text}
             ]
             
-            ai_logger.info("\n=== INITIAL EXTRAKTION ===")
             ai_logger.info("Skickar följande meddelanden till OpenAI:")
             for msg in messages:
                 ai_logger.info(f"\n[{msg['role'].upper()}]:\n{msg['content']}")
@@ -97,112 +162,24 @@ class AIService:
             response = await self.client.chat.completions.create(
                 model=self.model,
                 messages=messages,
+                tools=[tool],
+                tool_choice={"type": "function", "function": {"name": tool_name}},
                 temperature=0.1
             )
             
-            # Extrahera JSON från svaret
-            content = response.choices[0].message.content
-            ai_logger.info(f"\n[ASSISTANT SVAR]:\n{content}\n")
+            # Extrahera resultat från tool call
+            tool_call = response.choices[0].message.tool_calls[0]
+            result = json.loads(tool_call.function.arguments)
             
-            logger.info("Försöker parsa JSON-svar")
-            data = json.loads(content)
-            logger.info("JSON-parsning lyckades")
+            ai_logger.info(f"\n[TOOL CALL RESULTAT]:\n{json.dumps(result, indent=2, ensure_ascii=False)}\n")
             
-            # Logga strukturerad data
-            ai_logger.info("\nParsad data:")
-            ai_logger.info(json.dumps(data, indent=2, ensure_ascii=False))
-            
-            return data
+            return result
             
         except Exception as e:
-            error_msg = f"Fel vid dataextraktion: {str(e)}"
+            error_msg = f"Fel vid extraktion med {tool_name}: {str(e)}"
             logger.error(error_msg)
             ai_logger.error(f"\n[ERROR]: {error_msg}")
-            raise AIExtractionError(error_msg)
-    
-    async def _validate_data(self, data: Dict[str, Any], original_text: str) -> Dict[str, Any]:
-        """Validerar och korrigerar extraherad data."""
-        errors = []
-        ai_logger.info("\n=== VALIDERING ===")
-        
-        # Validera varje datakategori
-        for category, prompt in VALIDATION_PROMPTS.items():
-            if category in data:
-                try:
-                    logger.info(f"Validerar {category}")
-                    ai_logger.info(f"\n--- Validerar {category} ---")
-                    
-                    messages = [
-                        {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": prompt.format(data=json.dumps(data[category], indent=2))}
-                    ]
-                    
-                    for msg in messages:
-                        ai_logger.info(f"\n[{msg['role'].upper()}]:\n{msg['content']}")
-                    
-                    response = await self.client.chat.completions.create(
-                        model=self.model,
-                        messages=messages,
-                        temperature=0.1
-                    )
-                    
-                    validated_content = response.choices[0].message.content
-                    ai_logger.info(f"\n[ASSISTANT SVAR]:\n{validated_content}\n")
-                    
-                    try:
-                        data[category] = json.loads(validated_content)
-                        ai_logger.info(f"Validerad {category} data:")
-                        ai_logger.info(json.dumps(data[category], indent=2, ensure_ascii=False))
-                    except json.JSONDecodeError:
-                        error_msg = f"Kunde inte validera {category}"
-                        errors.append(error_msg)
-                        ai_logger.error(f"\n[ERROR]: {error_msg}")
-                        
-                except Exception as e:
-                    error_msg = f"Valideringsfel för {category}: {str(e)}"
-                    errors.append(error_msg)
-                    ai_logger.error(f"\n[ERROR]: {error_msg}")
-        
-        # Om det finns fel, försök korrigera
-        if errors:
-            try:
-                logger.info("Försöker korrigera fel")
-                ai_logger.info("\n=== FELKORRIGERING ===")
-                
-                messages = [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": ERROR_CORRECTION_PROMPT.format(
-                        errors="\n".join(errors),
-                        text=original_text
-                    )}
-                ]
-                
-                for msg in messages:
-                    ai_logger.info(f"\n[{msg['role'].upper()}]:\n{msg['content']}")
-                
-                response = await self.client.chat.completions.create(
-                    model=self.model,
-                    messages=messages,
-                    temperature=0.1
-                )
-                
-                corrected_content = response.choices[0].message.content
-                ai_logger.info(f"\n[ASSISTANT SVAR]:\n{corrected_content}\n")
-                
-                try:
-                    corrected_data = json.loads(corrected_content)
-                    ai_logger.info("Korrigerad data:")
-                    ai_logger.info(json.dumps(corrected_data, indent=2, ensure_ascii=False))
-                    return corrected_data
-                except json.JSONDecodeError:
-                    ai_logger.error("\n[ERROR]: Kunde inte parsa korrigerad data")
-                    return data
-                    
-            except Exception as e:
-                ai_logger.error(f"\n[ERROR]: Fel vid felkorrigering: {str(e)}")
-                return data
-        
-        return data
+            return {}
 
     def _convert_to_models(self, data: Dict[str, Any]) -> ExtractedData:
         """Konverterar rådata till dataklasser."""
@@ -262,7 +239,7 @@ class AIService:
         # Skapa djurkopplingar
         animal_connections = []
         animal_name_to_id = {animal.name: animal.id for animal in animals}
-        for conn_data in data.get('animal_connections', []):
+        for conn_data in data.get('connections', []):  # Notera: 'connections' istället för 'animal_connections'
             user_email = conn_data.get('user_email')
             animal_name = conn_data.get('animal_name')
             if user_email in user_email_to_id and animal_name in animal_name_to_id:
