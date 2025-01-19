@@ -1,10 +1,17 @@
 from flask import Blueprint, render_template, request, jsonify, current_app
+import logging
 from werkzeug.utils import secure_filename
 import os
 from .utils.file_handler import FileHandler
+from .ai.service import AIService, AIExtractionError
+
+# Konfigurera loggning
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 main = Blueprint('main', __name__)
 file_handler = FileHandler()
+ai_service = AIService()
 
 @main.route('/')
 def index():
@@ -82,20 +89,41 @@ def process_text():
             pass
 
 @main.route('/process', methods=['POST'])
-def process_data():
-    """Bearbetar den sammanställda texten."""
+async def process_data():
+    """Bearbetar den sammanställda texten med AI."""
+    logger.info("Mottog /process-anrop")
+    
     if not request.is_json:
+        logger.error("Förfrågan saknar JSON")
         return jsonify({'error': 'Förfrågan måste vara JSON'}), 400
     
     data = request.get_json()
     if 'text' not in data or not data['text'].strip():
+        logger.error("Ingen text att bearbeta")
         return jsonify({'error': 'Ingen text att bearbeta'}), 400
     
-    # TODO: Implementera AI-bearbetning i fas 3
-    return jsonify({
-        'message': 'Text mottagen för bearbetning',
-        'text': data['text']
-    }), 200
+    try:
+        logger.info("Påbörjar AI-extraktion")
+        # Extrahera strukturerad data med AI
+        extracted_data = await ai_service.extract_data(data['text'])
+        logger.info("AI-extraktion klar")
+        
+        # Konvertera till dictionary för JSON-svar
+        logger.info("Konverterar resultat till JSON")
+        result = extracted_data.to_dict()
+        logger.info("JSON-konvertering klar")
+        
+        return jsonify({
+            'message': 'Data extraherad och validerad',
+            'data': result
+        }), 200
+        
+    except AIExtractionError as e:
+        logger.error(f"AI-extraktionsfel: {str(e)}")
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        logger.error(f"Oväntat fel vid databearbetning: {str(e)}")
+        return jsonify({'error': 'Ett oväntat fel uppstod vid databearbetningen'}), 500
 
 @main.before_request
 def cleanup_old_files():

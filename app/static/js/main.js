@@ -94,9 +94,20 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        // Visa laddningsindikator
-        validationArea.innerHTML = '<div class="text-center"><div class="spinner-border" role="status"></div><p>Bearbetar data...</p></div>';
+        // Visa laddningsindikator med mer information
+        validationArea.innerHTML = `
+            <div class="text-center">
+                <div class="spinner-border" role="status"></div>
+                <p class="mt-2">Bearbetar data...</p>
+                <small class="text-muted">Detta kan ta upp till en minut</small>
+                <div id="processingStatus" class="mt-2 text-start">
+                    <p class="mb-1">⏳ Förbereder text för analys...</p>
+                </div>
+            </div>
+        `;
 
+        const statusElement = document.getElementById('processingStatus');
+        
         fetch('/process', {
             method: 'POST',
             headers: {
@@ -107,7 +118,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 text: getAllText()
             })
         })
-        .then(response => response.json())
+        .then(response => {
+            if (!response.ok) {
+                return response.json().then(data => {
+                    throw new Error(data.error || 'Ett fel uppstod vid databearbetningen');
+                });
+            }
+            return response.json();
+        })
         .then(data => {
             if (data.error) {
                 showError(data.error);
@@ -118,7 +136,9 @@ document.addEventListener('DOMContentLoaded', function() {
         })
         .catch(error => {
             console.error('Error:', error);
-            showError('Ett fel uppstod vid databearbetningen');
+            showError(`Ett fel uppstod: ${error.message}`);
+            // Återställ validationArea vid fel
+            validationArea.innerHTML = '';
         });
     });
 
@@ -151,13 +171,167 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function updateValidationArea(data) {
-        // TODO: Implementera validering i fas 4
-        validationArea.innerHTML = `
-            <div class="alert alert-info">
-                <h4>Data mottagen för validering</h4>
-                <p>Implementering av validering kommer i fas 4</p>
+        const extractedData = data.data;
+        let html = `
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h4>Extraherad Data</h4>
+                </div>
+                <div class="card-body">
+                    <!-- Organisation -->
+                    <div class="mb-4">
+                        <h5>Organisation</h5>
+                        <table class="table">
+                            <tr>
+                                <th>Namn</th>
+                                <td>${extractedData.organization.name}</td>
+                            </tr>
+                            <tr>
+                                <th>Adress</th>
+                                <td>${extractedData.organization.address || '-'}</td>
+                            </tr>
+                            <tr>
+                                <th>Telefon</th>
+                                <td>${extractedData.organization.phone || '-'}</td>
+                            </tr>
+                            <tr>
+                                <th>E-post</th>
+                                <td>${extractedData.organization.email || '-'}</td>
+                            </tr>
+                            <tr>
+                                <th>Org.nummer</th>
+                                <td>${extractedData.organization.org_number || '-'}</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <!-- Platser -->
+                    <div class="mb-4">
+                        <h5>Platser</h5>
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Namn</th>
+                                    <th>Beskrivning</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${extractedData.locations.map(loc => `
+                                    <tr>
+                                        <td>${loc.name}</td>
+                                        <td>${loc.description || '-'}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Användare -->
+                    <div class="mb-4">
+                        <h5>Användare</h5>
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Namn</th>
+                                    <th>E-post</th>
+                                    <th>Telefon</th>
+                                    <th>Titel</th>
+                                    <th>Kommentar</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${extractedData.users.map(user => `
+                                    <tr>
+                                        <td>${user.first_name} ${user.last_name}</td>
+                                        <td>${user.email}</td>
+                                        <td>${user.phone || '-'}</td>
+                                        <td>${user.title || '-'}</td>
+                                        <td>${user.comment || '-'}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Djur -->
+                    <div class="mb-4">
+                        <h5>Djur</h5>
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Namn</th>
+                                    <th>Typ</th>
+                                    <th>Beskrivning</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${extractedData.animals.map(animal => `
+                                    <tr>
+                                        <td>${animal.name}</td>
+                                        <td>${animal.type || '-'}</td>
+                                        <td>${animal.description || '-'}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Rättigheter -->
+                    <div class="mb-4">
+                        <h5>Rättigheter</h5>
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Användare</th>
+                                    <th>Typ</th>
+                                    <th>Beskrivning</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${extractedData.permissions.map(perm => {
+                                    const user = extractedData.users.find(u => u.id === perm.user_id);
+                                    return `
+                                        <tr>
+                                            <td>${user ? `${user.first_name} ${user.last_name}` : perm.user_id}</td>
+                                            <td>${perm.permission_type}</td>
+                                            <td>${perm.description || '-'}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Djurkopplingar -->
+                    <div class="mb-4">
+                        <h5>Djurkopplingar</h5>
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Användare</th>
+                                    <th>Djur</th>
+                                    <th>Kopplingstyp</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${extractedData.animal_connections.map(conn => {
+                                    const user = extractedData.users.find(u => u.id === conn.user_id);
+                                    const animal = extractedData.animals.find(a => a.id === conn.animal_id);
+                                    return `
+                                        <tr>
+                                            <td>${user ? `${user.first_name} ${user.last_name}` : conn.user_id}</td>
+                                            <td>${animal ? animal.name : conn.animal_id}</td>
+                                            <td>${conn.connection_type || '-'}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         `;
+        validationArea.innerHTML = html;
     }
 
     function showError(message) {
