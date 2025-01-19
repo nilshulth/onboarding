@@ -99,12 +99,12 @@ CATEGORY_PROMPTS = {
     """,
     
     'users': """
-    Fokusera nu på att identifiera alla personer/användare i texten. Använd funktionen extract_users för att spara informationen, men bara om du hittar något som verkar vara en person.
+    Fokusera nu på att identifiera alla personer/användare i texten. Använd funktionen extract_users för att spara informationen, men bara om du hittar något som verkar vara en person. Kolla igenom hela texten, ibland finns användare implicit nämnda i kommenterer, som hästägare mm.
     
     För varje person, samla:
-    - För- och efternamn
+    - För- och efternamn (med stor första bokstav, resten små)
     - E-postadress
-    - Telefonnummer
+    - Telefonnummer (på E.164-format, dvs +46701234567)
     - Titel eller roll
     - Eventuella kommentarer om anställning/tillgänglighet
     
@@ -112,7 +112,7 @@ CATEGORY_PROMPTS = {
     - Personer nämnda i kommentarsfält
     - Tillfällig personal eller konsulter
     - Externa leverantörer som behöver tillgång
-    - Om samma person nämns på flera ställen, skapa det då bara en gång
+    - Om samma person nämns på flera ställen, spara den då bara en gång
     """,
     
     'animals': """

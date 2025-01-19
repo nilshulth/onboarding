@@ -31,7 +31,7 @@ EXTRACTION_TOOLS = [
         "type": "function",
         "function": {
             "name": "extract_users",
-            "description": "Extrahera användarinformation från texten",
+            "description": "Extrahera användarinformation från texten. Namn ska anges med stor första bokstav, resten små.",
             "parameters": {
                 "type": "object",
                 "properties": {
