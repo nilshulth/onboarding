@@ -1,5 +1,5 @@
 Flask[async]==3.0.0
-python-dotenv==1.0.1
+python-dotenv==1.2.2
 Werkzeug==3.0.1
 pandas==2.1.4
 PyPDF2==3.0.1
